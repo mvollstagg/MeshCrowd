@@ -115,6 +115,7 @@ app.use('/uploads/attachments', express.static(path.join(DATA_DIR, 'attachments'
 
 const authLimiter = rateLimit({ windowMs: 60_000, max: 20 });
 app.use('/api/auth/register', authLimiter);
+app.use('/api/auth/guest', authLimiter);
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/login-params', rateLimit({ windowMs: 60_000, max: 30 }));
 app.use('/api/auth/upgrade-credentials', rateLimit({ windowMs: 60_000, max: 10 }));

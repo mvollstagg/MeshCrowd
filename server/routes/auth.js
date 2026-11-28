@@ -1,6 +1,7 @@
 'use strict';
 
 const express = require('express');
+const crypto = require('node:crypto');
 const QRCode = require('qrcode');
 const { db } = require('../db');
 const { createSession, destroySession, sessionCookie, listSessionsForUser, sessionId } = require('../lib/session');
@@ -49,6 +50,36 @@ router.post('/register', (req, res) => {
   accounts.announceJoins(userId, autoJoinServers);
   res.setHeader('Set-Cookie', sessionCookie(req, token));
   log.info(`registered ${safeName(user.username)} (id ${userId}) from ${req.ip}`);
+  res.status(201).json({ user: toPublicUser(user, { viewerIsSelf: true }) });
+});
+
+router.post('/guest', (req, res) => {
+  const { displayName, inviteCode } = req.body || {};
+  const { blocked, invite } = registration.admit(inviteCode);
+  if (blocked) return res.status(blocked.status).json({ error: blocked.error });
+
+  const suffix = crypto.randomBytes(4).toString('hex');
+  const username = `guest_${suffix}`;
+  const email = `${username}@guest.local`;
+  const password = crypto.randomBytes(18).toString('base64url');
+  const name = typeof displayName === 'string' && displayName.trim()
+    ? displayName.trim().slice(0, 32)
+    : `Guest ${suffix.slice(0, 4).toUpperCase()}`;
+
+  let created;
+  try {
+    created = accounts.createAccount({ username, email, password, displayName: name, invite });
+  } catch (err) {
+    if (err instanceof InviteError) return res.status(err.status).json({ error: err.message });
+    if (accounts.isUniqueViolation(err)) return res.status(409).json({ error: 'please try again' });
+    throw err;
+  }
+  const { userId, autoJoinServers } = created;
+  const { token } = createSession(userId, req.headers['user-agent'], req.ip);
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+  accounts.announceJoins(userId, autoJoinServers);
+  res.setHeader('Set-Cookie', sessionCookie(req, token));
+  log.info(`guest ${safeName(user.username)} (id ${userId}) from ${req.ip}`);
   res.status(201).json({ user: toPublicUser(user, { viewerIsSelf: true }) });
 });
 

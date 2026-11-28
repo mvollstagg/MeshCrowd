@@ -105,6 +105,7 @@ export function renderAuth(root) {
         mode = mode === 'login' ? 'register' : 'login';
         render();
       });
+      root.querySelector('#auth-guest')?.addEventListener('click', onGuestLogin);
       root.querySelector('#auth-form').addEventListener('submit', onSubmit);
     }
 
@@ -149,6 +150,10 @@ export function renderAuth(root) {
           <button type="submit" class="btn btn-primary btn-block" id="auth-submit">
             ${mode === 'login' ? t('auth.logIn') : t('auth.register')}
           </button>
+          ${regMode !== 'closed' ? `
+          <button type="button" class="btn btn-secondary btn-block" id="auth-guest" style="margin-top:8px">
+            Continue as Guest
+          </button>` : ''}
           ${mode === 'login' ? `<div class="auth-switch"><a href="#" id="auth-passport-login">${t('auth.signInWithPassport')}</a> &middot; <a href="#" id="auth-forgot">${t('auth.forgotPassword')}</a></div>` : ''}
           ${mode === 'login' && regMode === 'closed' ? `<div class="auth-switch">${t('auth.registrationClosed')}</div>` : `<div class="auth-switch">
             ${mode === 'login' ? t('auth.needAccount') : t('auth.haveAccount')}
@@ -204,6 +209,29 @@ export function renderAuth(root) {
           <button type="submit" class="btn btn-primary btn-block" id="auth-submit">${t('auth.verify')}</button>
           <div class="auth-switch"><a href="#" id="totp-back">${t('auth.backToLogin')}</a></div>
         </form>`;
+    }
+
+    async function onGuestLogin() {
+      const errorBox = root.querySelector('#auth-error');
+      const guestBtn = root.querySelector('#auth-guest');
+      if (!guestBtn) return;
+      errorBox.textContent = '';
+      guestBtn.disabled = true;
+      guestBtn.textContent = 'Entering as Guest...';
+      try {
+        const displayInput = root.querySelector('#f-display')?.value?.trim();
+        const inviteInput = root.querySelector('#f-invite')?.value?.trim() || hashInvite;
+        const payload = {
+          ...(displayInput ? { displayName: displayInput } : {}),
+          ...(regMode === 'invite' && inviteInput ? { inviteCode: inviteCodeFrom(inviteInput) } : {}),
+        };
+        const res = await api.guest(payload);
+        resolve(res.user);
+      } catch (err) {
+        errorBox.textContent = apiErrorMessage(err, t('auth.somethingWrong'));
+        guestBtn.disabled = false;
+        guestBtn.textContent = 'Continue as Guest';
+      }
     }
 
     async function onSubmit(e) {

@@ -52,6 +52,7 @@ export const api = {
 
   // auth
   register: (payload) => post('/api/auth/register', payload),
+  guest: (payload = {}) => post('/api/auth/guest', payload),
   login: (payload) => post('/api/auth/login', payload),
   login2fa: (pendingToken, code) => post('/api/auth/login/2fa', { pendingToken, code }),
   loginParams: (username) => get('/api/auth/login-params', { username }),
